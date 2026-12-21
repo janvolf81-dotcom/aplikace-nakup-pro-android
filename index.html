@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NÁKUP</title>
+  <meta name="description" content="Jednoduchý nákupní seznam">
+  <meta name="theme-color" content="#16a34a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>NÁKUP</h1>
+    <p id="summary" class="summary"></p>
+  </header>
+
+  <main>
+    <ul id="list" class="list" aria-label="Seznam položek"></ul>
+    <div id="empty" class="empty" hidden>
+      <div class="empty-icon">🛒</div>
+      <p><strong>Seznam je prázdný</strong></p>
+      <p>Napiš dole, co potřebuješ koupit.<br>Více věcí najednou odděl čárkou.</p>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <button id="clearDone" class="clear-done" type="button" hidden>Smazat nakoupené</button>
+    <form id="addForm" class="add-form" autocomplete="off">
+      <span id="preview" class="preview" aria-hidden="true">🛒</span>
+      <input id="newItem" type="text" placeholder="Přidat položku…" enterkeyhint="done" aria-label="Nová položka">
+      <button class="add-btn" type="submit" aria-label="Přidat">
+        <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+      </button>
+    </form>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastBtn" type="button">Zpět</button></div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
