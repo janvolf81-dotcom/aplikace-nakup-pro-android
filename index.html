@@ -13,7 +13,12 @@
 </head>
 <body>
   <header class="top">
-    <h1>NÁKUP</h1>
+    <div class="top-row">
+      <h1>NÁKUP</h1>
+      <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="26" height="26"><g fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>
+      </button>
+    </div>
     <p id="summary" class="summary"></p>
   </header>
 
@@ -30,16 +35,44 @@
     <button id="clearDone" class="clear-done" type="button" hidden>Smazat nakoupené</button>
     <form id="addForm" class="add-form" autocomplete="off">
       <span id="preview" class="preview" aria-hidden="true">🛒</span>
+      <img id="previewPhoto" class="preview-photo" alt="" hidden>
       <input id="newItem" type="text" placeholder="Přidat položku…" enterkeyhint="done" aria-label="Nová položka">
+      <button id="cameraBtn" class="camera-btn" type="button" aria-label="Vyfotit">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      </button>
       <button class="add-btn" type="submit" aria-label="Přidat">
         <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
       </button>
     </form>
   </footer>
 
+  <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+  <input id="importInput" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true">
+      <h2 id="sheetTitle"></h2>
+      <p id="sheetText" class="sheet-text"></p>
+      <textarea id="sheetInput" rows="7" hidden></textarea>
+      <div id="sheetButtons" class="sheet-buttons"></div>
+    </div>
+  </div>
+
+  <div id="viewer" class="viewer" hidden>
+    <img id="viewerImg" alt="">
+    <p id="viewerName" class="viewer-name"></p>
+    <div class="viewer-buttons">
+      <button id="viewerRetake" type="button">📷 Vyfotit znovu</button>
+      <button id="viewerRemove" type="button">🗑️ Odstranit foto</button>
+      <button id="viewerClose" type="button">Zavřít</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastBtn" type="button">Zpět</button></div>
 
   <script src="icons.js"></script>
+  <script src="photos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

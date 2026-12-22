@@ -161,3 +161,77 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 14px; }
   padding: 6px 10px; border-radius: 8px; cursor: pointer;
 }
 .toast button[hidden] { display: none; }
+
+/* ---------- menu v záhlaví ---------- */
+.top-row { display: flex; align-items: center; justify-content: space-between; }
+.menu-btn {
+  width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 50%;
+  background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer;
+}
+.menu-btn:active { background: rgba(255, 255, 255, .2); }
+
+/* ---------- ikonka / miniatura fotky ---------- */
+.pic { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; }
+.pic:active { background: rgba(127, 127, 127, .12); }
+.thumb {
+  width: 46px; height: 46px; object-fit: cover; border-radius: 12px; display: block;
+  box-shadow: 0 0 0 1px var(--line); transition: opacity .2s, filter .2s;
+}
+.item.done .thumb { opacity: .45; filter: grayscale(1); }
+
+/* ---------- fotoaparát v řádku pro přidání ---------- */
+.camera-btn {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.camera-btn:active { background: rgba(127, 127, 127, .12); }
+.camera-btn.active { color: var(--danger); }
+.preview-photo { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; cursor: pointer; }
+.preview[hidden], .preview-photo[hidden] { display: none; }
+
+/* ---------- spodní panel (menu, import) ---------- */
+.sheet { position: fixed; inset: 0; z-index: 30; }
+.sheet[hidden] { display: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); animation: fade .2s; }
+.sheet-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 640px;
+  background: var(--card); color: var(--text); border-radius: 22px 22px 0 0;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .2); animation: up .25s ease;
+}
+.sheet-panel h2 { margin: 0 4px 6px; font-size: 19px; }
+.sheet-text { margin: 0 4px 12px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.sheet-text[hidden] { display: none; }
+.sheet-panel textarea {
+  width: 100%; margin-bottom: 12px; padding: 12px; font: inherit; font-size: 16px;
+  border: 1.5px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--text);
+  resize: vertical; outline: none; -webkit-user-select: text; user-select: text;
+}
+.sheet-panel textarea:focus { border-color: var(--accent); }
+.sheet-panel textarea[hidden] { display: none; }
+.sheet-buttons { display: flex; flex-direction: column; gap: 8px; }
+.sheet-buttons button {
+  border: 0; border-radius: 14px; padding: 15px 16px; text-align: left;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+}
+.sheet-buttons button:active { filter: brightness(.95); }
+.sheet-buttons button.danger { color: var(--danger); }
+.sheet-buttons button.secondary { background: transparent; text-align: center; color: var(--muted); }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- prohlížeč fotky ---------- */
+.viewer {
+  position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .92);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  animation: fade .2s;
+}
+.viewer[hidden] { display: none; }
+.viewer img { max-width: 100%; max-height: 70vh; border-radius: 14px; object-fit: contain; }
+.viewer-name { margin: 0; color: #fff; font-size: 18px; font-weight: 600; text-align: center; }
+.viewer-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.viewer-buttons button {
+  border: 0; border-radius: 999px; padding: 11px 16px; font: inherit; font-size: 15px;
+  background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer;
+}

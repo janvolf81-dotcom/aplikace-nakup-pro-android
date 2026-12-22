@@ -33,11 +33,22 @@
       '<div class="swipe-bg"><span>🗑️ Smazat</span><span>Smazat 🗑️</span></div>' +
       '<div class="card">' +
         '<button class="check" type="button" aria-label="Nakoupeno">' + CHECK_SVG + '</button>' +
-        '<span class="emoji"></span><span class="name"></span>' +
+        '<span class="pic" role="button" aria-label="Fotka"></span><span class="name"></span>' +
         '<button class="del" type="button" aria-label="Smazat">✕</button>' +
         '<span class="handle" aria-label="Přetáhnout">' + HANDLE_SVG + '</span>' +
       '</div>';
-    li.querySelector('.emoji').textContent = iconFor(it.name);
+    const pic = li.querySelector('.pic');
+    const photo = Photos.get(it.id);
+    if (photo) {
+      const img = document.createElement('img');
+      img.className = 'thumb'; img.alt = ''; img.src = photo;
+      pic.appendChild(img);
+      li.classList.add('has-photo');
+    } else {
+      const em = document.createElement('span');
+      em.className = 'emoji'; em.textContent = iconFor(it.name);
+      pic.appendChild(em);
+    }
     li.querySelector('.name').textContent = it.name;
     return li;
   }
@@ -70,6 +81,7 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const names = input.value.split(',').map(s => s.trim()).filter(Boolean);
+    if (!names.length && pendingPhoto) names.push('Podle fotky');
     if (!names.length) { input.focus(); return; }
     const newIds = [];
     let dupe = null;
@@ -85,6 +97,8 @@
       items.push(it);
       newIds.push(it.id);
     }
+    if (pendingPhoto && newIds.length) Photos.set(newIds[newIds.length - 1], pendingPhoto).catch(photoError);
+    setPendingPhoto(null);
     save();
     render({ newIds });
     input.value = '';
@@ -108,6 +122,10 @@
     if (!li || e.target.closest('.handle')) return;
     const id = li.dataset.id;
     if (e.target.closest('.del')) { removeWithAnimation(li); return; }
+    if (e.target.closest('.pic')) {
+      if (Photos.has(id)) openViewer(id); else takePhotoFor(id);
+      return;
+    }
     const it = items[indexById(id)];
     if (!it) return;
     it.done = !it.done;
@@ -328,6 +346,277 @@
   window.addEventListener('storage', (e) => { if (e.key === KEY) { items = load(); render(); } });
 
   render();
+  Photos.init(new Set(items.map(i => i.id))).then(() => render());
+
+  // ---------- fotky ----------
+  const photoInput = document.getElementById('photoInput');
+  const cameraBtn = document.getElementById('cameraBtn');
+  const previewPhoto = document.getElementById('previewPhoto');
+  let pendingPhoto = null;   // fotka pro novou položku
+  let photoTarget = null;    // id položky, ke které se fotí ('new' = nová položka)
+
+  function photoError(err) {
+    console.error(err);
+    toast('Fotku se nepodařilo uložit');
+  }
+  function setPendingPhoto(dataUrl) {
+    pendingPhoto = dataUrl;
+    previewPhoto.hidden = !dataUrl;
+    preview.hidden = !!dataUrl;
+    if (dataUrl) previewPhoto.src = dataUrl; else previewPhoto.removeAttribute('src');
+    cameraBtn.classList.toggle('active', !!dataUrl);
+  }
+  function takePhotoFor(id) {
+    photoTarget = id;
+    photoInput.value = '';
+    photoInput.click();
+  }
+  cameraBtn.addEventListener('click', () => {
+    if (pendingPhoto) { setPendingPhoto(null); return; } // druhé klepnutí fotku zruší
+    takePhotoFor('new');
+  });
+  previewPhoto.addEventListener('click', () => setPendingPhoto(null));
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files && photoInput.files[0];
+    const target = photoTarget;
+    photoTarget = null;
+    if (!file) return;
+    try {
+      const dataUrl = await Photos.fromFile(file);
+      if (target === 'new') {
+        setPendingPhoto(dataUrl);
+        toast('Fotka připravena – napiš název a přidej');
+        input.focus();
+      } else if (target && indexById(target) >= 0) {
+        await Photos.set(target, dataUrl);
+        render();
+        if (!viewer.hidden) openViewer(target);
+      }
+    } catch (err) { photoError(err); }
+  });
+
+  // prohlížeč fotky
+  const viewer = document.getElementById('viewer');
+  const viewerImg = document.getElementById('viewerImg');
+  const viewerName = document.getElementById('viewerName');
+  let viewerId = null;
+  function openViewer(id) {
+    const it = items[indexById(id)];
+    if (!it || !Photos.has(id)) return;
+    viewerId = id;
+    viewerImg.src = Photos.get(id);
+    viewerName.textContent = it.name;
+    viewer.hidden = false;
+    pushOverlay();
+  }
+  function closeViewer(fromPop) {
+    if (viewer.hidden) return;
+    viewer.hidden = true;
+    viewerId = null;
+    
+  }
+  document.getElementById('viewerClose').addEventListener('click', () => closeViewer());
+  viewerImg.addEventListener('click', () => closeViewer());
+  document.getElementById('viewerRetake').addEventListener('click', () => takePhotoFor(viewerId));
+  document.getElementById('viewerRemove').addEventListener('click', async () => {
+    const id = viewerId;
+    closeViewer();
+    await Photos.remove(id).catch(photoError);
+    render();
+    toast('Fotka odstraněna');
+  });
+  // tlačítko Zpět na Androidu zavře otevřené okno
+  // (jeden záznam v historii pro otevřená okna; po zavření tlačítkem zůstává
+  //  připravený pro další okno, takže se historie nikdy nerozjede)
+  let overlayPushed = false;
+  function pushOverlay() {
+    if (!overlayPushed) { history.pushState({ overlay: 1 }, ''); overlayPushed = true; }
+  }
+  window.addEventListener('popstate', () => {
+    overlayPushed = false;
+    if (!sheetEl.hidden) closeSheet(null, true);
+    else if (!viewer.hidden) closeViewer(true);
+    else history.back(); // nic otevřeného – Zpět se chová normálně
+  });
+
+  // ---------- dialog (spodní panel) ----------
+  const sheetEl = document.getElementById('sheet');
+  const sheetInput = document.getElementById('sheetInput');
+  let sheetResolve = null;
+  function sheet({ title, text = '', input: withInput = false, placeholder = '', buttons }) {
+    closeSheet(null);
+    document.getElementById('sheetTitle').textContent = title;
+    const t = document.getElementById('sheetText');
+    t.textContent = text; t.hidden = !text;
+    sheetInput.hidden = !withInput;
+    sheetInput.value = '';
+    sheetInput.placeholder = placeholder;
+    const box = document.getElementById('sheetButtons');
+    box.replaceChildren(...buttons.map(b => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = b.cls || '';
+      el.textContent = b.label;
+      el.addEventListener('click', () => closeSheet(b.value));
+      return el;
+    }));
+    sheetEl.hidden = false;
+    pushOverlay();
+    if (withInput) setTimeout(() => sheetInput.focus(), 50);
+    return new Promise(res => { sheetResolve = res; });
+  }
+  function closeSheet(value, fromPop) {
+    if (sheetEl.hidden) return;
+    sheetEl.hidden = true;
+    const res = sheetResolve; sheetResolve = null;
+    const text = sheetInput.value;
+    
+    res && res(value === null || value === undefined ? null : { value, text });
+  }
+  sheetEl.querySelector('.sheet-backdrop').addEventListener('click', () => closeSheet(null));
+
+  // ---------- menu: import / export ----------
+  document.getElementById('menuBtn').addEventListener('click', async () => {
+    const r = await sheet({
+      title: 'Seznam',
+      buttons: [
+        { label: '📤  Sdílet seznam jako text', value: 'share' },
+        { label: '💾  Exportovat do souboru (i s fotkami)', value: 'export' },
+        { label: '📥  Importovat ze souboru', value: 'import' },
+        { label: '📋  Vložit seznam z textu', value: 'paste' },
+        { label: 'Zavřít', value: 'close', cls: 'secondary' },
+      ],
+    });
+    if (!r) return;
+    if (r.value === 'share') shareText();
+    else if (r.value === 'export') exportFile();
+    else if (r.value === 'import') { importInput.value = ''; importInput.click(); }
+    else if (r.value === 'paste') pasteText();
+  });
+
+  function listAsText() {
+    return '🛒 NÁKUP\n\n' + items.map(i => (i.done ? '☑ ' : '☐ ') + i.name).join('\n');
+  }
+  async function shareText() {
+    if (!items.length) return toast('Seznam je prázdný');
+    const text = listAsText();
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Nákup', text }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast('Seznam zkopírován do schránky'); }
+    catch { toast('Sdílení se nepodařilo'); }
+  }
+
+  function exportFile() {
+    if (!items.length) return toast('Seznam je prázdný');
+    const data = {
+      app: 'NAKUP', version: 1, exported: new Date().toISOString(),
+      items: items.map(i => {
+        const o = { name: i.name, done: !!i.done };
+        if (Photos.has(i.id)) o.photo = Photos.get(i.id);
+        return o;
+      }),
+    };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nakup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Seznam uložen do Stažených souborů');
+  }
+
+  // Převede text nebo JSON na položky [{name, done, photo?}]
+  function parseImport(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return [];
+    if (trimmed[0] === '{' || trimmed[0] === '[') {
+      try {
+        const data = JSON.parse(trimmed);
+        const arr = Array.isArray(data) ? data : data.items;
+        if (Array.isArray(arr)) {
+          return arr.map(x => typeof x === 'string' ? { name: x, done: false } : {
+            name: String(x.name || x.text || '').trim(),
+            done: !!(x.done || x.checked),
+            photo: typeof x.photo === 'string' && x.photo.startsWith('data:image/') ? x.photo : null,
+          }).filter(x => x.name);
+        }
+      } catch { /* není JSON, zpracujeme jako text */ }
+    }
+    const out = [];
+    for (let line of trimmed.split(/\r?\n/)) {
+      line = line.trim();
+      if (!line || /^🛒/.test(line) || /^n[áa]kup:?$/i.test(line)) continue;
+      let done = false;
+      const m = line.match(/^(☑|✅|✔️?|✓|\[[xX]\])\s*/);
+      if (m) { done = true; line = line.slice(m[0].length); }
+      line = line.replace(/^(☐|⬜|\[ ?\]|[-*•·–]|\d+[.)])\s*/, '');
+      for (const part of line.split(/[,;]/)) {
+        const name = part.trim();
+        if (name) out.push({ name: name.charAt(0).toUpperCase() + name.slice(1), done });
+      }
+    }
+    return out;
+  }
+
+  async function doImport(newItems) {
+    if (!newItems.length) return toast('Nenašel jsem žádné položky');
+    let mode = 'add';
+    if (items.length) {
+      const r = await sheet({
+        title: `Importovat ${newItems.length} ${newItems.length === 1 ? 'položku' : newItems.length < 5 ? 'položky' : 'položek'}`,
+        text: 'Chceš je přidat k současnému seznamu, nebo seznam nahradit?',
+        buttons: [
+          { label: 'Přidat k seznamu', value: 'add' },
+          { label: 'Nahradit celý seznam', value: 'replace', cls: 'danger' },
+          { label: 'Zrušit', value: 'cancel', cls: 'secondary' },
+        ],
+      });
+      if (!r || r.value === 'cancel') return;
+      mode = r.value;
+    }
+    const backup = items.slice();
+    if (mode === 'replace') items = [];
+    let added = 0;
+    for (const n of newItems) {
+      if (items.some(i => normalizeText(i.name) === normalizeText(n.name))) continue;
+      const it = { id: uid(), name: n.name, done: n.done };
+      items.push(it);
+      added++;
+      if (n.photo) await Photos.set(it.id, n.photo).catch(photoError);
+    }
+    save();
+    render();
+    toast(`Importováno položek: ${added}`, () => { items = backup; save(); render(); });
+  }
+
+  const importInput = document.getElementById('importInput');
+  importInput.addEventListener('change', async () => {
+    const file = importInput.files && importInput.files[0];
+    if (!file) return;
+    try { await doImport(parseImport(await file.text())); }
+    catch (err) { console.error(err); toast('Soubor se nepodařilo načíst'); }
+  });
+
+  async function pasteText() {
+    const r = await sheet({
+      title: 'Vložit seznam',
+      text: 'Vlož text seznamu (třeba ze zprávy). Každá položka na nový řádek nebo oddělená čárkou.',
+      input: true,
+      placeholder: 'mléko\nchleba\nvejce',
+      buttons: [
+        { label: 'Importovat', value: 'ok' },
+        { label: 'Zrušit', value: 'cancel', cls: 'secondary' },
+      ],
+    });
+    if (!r || r.value !== 'ok') return;
+    doImport(parseImport(r.text));
+  }
 
   // ---------- offline režim ----------
   if ('serviceWorker' in navigator) {

@@ -1,7 +1,7 @@
 // Offline podpora: aplikace funguje i bez internetu.
-const CACHE = 'nakup-v1';
+const CACHE = 'nakup-v2';
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './icons.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './app.js', './icons.js', './photos.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];
 
