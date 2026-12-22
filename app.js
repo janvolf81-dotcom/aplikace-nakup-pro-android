@@ -85,6 +85,7 @@
     if (!names.length) { input.focus(); return; }
     const newIds = [];
     let dupe = null;
+    let insertAt = 0; // nové položky jdou nahoru (víc najednou ve stejném pořadí, jak byly napsané)
     for (const raw of names) {
       const name = raw.charAt(0).toUpperCase() + raw.slice(1);
       const existing = items.find(i => normalizeText(i.name) === normalizeText(name));
@@ -94,7 +95,7 @@
         continue;
       }
       const it = { id: uid(), name, done: false };
-      items.push(it);
+      items.splice(insertAt++, 0, it);
       newIds.push(it.id);
     }
     if (pendingPhoto && newIds.length) Photos.set(newIds[newIds.length - 1], pendingPhoto).catch(photoError);
@@ -109,7 +110,7 @@
       li?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (!newIds.length) toast(`„${dupe.name}“ už na seznamu je`);
     } else if (newIds.length) {
-      liById(newIds[newIds.length - 1])?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     input.focus();
   });
